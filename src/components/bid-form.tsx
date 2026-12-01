@@ -1,18 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { placeBidAction, type BidActionState } from "@/app/actions/bids";
 import { formatBid, minNextBid } from "@/lib/format";
-import type { Auction } from "@/lib/types";
+import type { Auction, AuthUser } from "@/lib/types";
 
 const initialState: BidActionState = { status: "idle" };
 
 export function BidForm({
   auction,
   highBidderEmail,
+  user,
 }: {
   auction: Auction;
   highBidderEmail?: string;
+  user: AuthUser | null;
 }) {
   const [state, formAction, pending] = useActionState(
     placeBidAction,
@@ -21,8 +24,6 @@ export function BidForm({
   const required = minNextBid(auction);
   const [amount, setAmount] = useState(String(required));
   const [trackedRequired, setTrackedRequired] = useState(required);
-  const [name, setName] = useState("Demo Bidder");
-  const [email, setEmail] = useState("demo@carbid.local");
 
   if (required !== trackedRequired) {
     setTrackedRequired(required);
@@ -31,10 +32,12 @@ export function BidForm({
 
   const ended = auction.status === "ended";
   const youAreHigh =
+    Boolean(user) &&
     Boolean(highBidderEmail) &&
-    highBidderEmail!.toLowerCase() === email.trim().toLowerCase();
+    highBidderEmail!.toLowerCase() === user!.email.toLowerCase();
   const showOutbidBanner =
     !ended &&
+    Boolean(user) &&
     Boolean(highBidderEmail) &&
     !youAreHigh &&
     state.status !== "success";
@@ -55,9 +58,26 @@ export function BidForm({
         <p className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-muted">
           Bidding is closed for this auction.
         </p>
+      ) : !user ? (
+        <div className="space-y-3 rounded-lg border border-line bg-surface px-3 py-3">
+          <p className="text-sm text-muted">
+            Sign in to place a bid on this auction.
+          </p>
+          <Link
+            href={`/signin?next=${encodeURIComponent(`/auctions/${auction.id}`)}`}
+            className="inline-flex w-full items-center justify-center rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-[#1a1208] transition hover:bg-accent-soft"
+          >
+            Sign in to bid
+          </Link>
+        </div>
       ) : (
         <form action={formAction} className="space-y-3">
           <input type="hidden" name="auctionId" value={auction.id} />
+
+          <p className="text-sm text-muted">
+            Bidding as{" "}
+            <span className="font-medium text-foreground">{user.name}</span>
+          </p>
 
           <label className="block space-y-1.5">
             <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted">
@@ -70,33 +90,6 @@ export function BidForm({
               step={auction.minIncrement}
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
-              required
-              className="w-full rounded-lg border border-line bg-background px-3 py-2 text-sm outline-none ring-accent/40 focus:ring-2"
-            />
-          </label>
-
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted">
-              Name
-            </span>
-            <input
-              name="bidderName"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              required
-              className="w-full rounded-lg border border-line bg-background px-3 py-2 text-sm outline-none ring-accent/40 focus:ring-2"
-            />
-          </label>
-
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium uppercase tracking-[0.14em] text-muted">
-              Email
-            </span>
-            <input
-              name="bidderEmail"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
               required
               className="w-full rounded-lg border border-line bg-background px-3 py-2 text-sm outline-none ring-accent/40 focus:ring-2"
             />

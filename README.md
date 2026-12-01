@@ -13,15 +13,16 @@ Repo: [`ramizkoci6/car-sell-app`](https://github.com/ramizkoci6/car-sell-app)
 | **eBay Motors** | Clear bid increments, outbid state, ending-soon urgency |
 | **Facebook Marketplace** | Low-friction browse; save/watch for later |
 
-## What’s in this PR / app
+## What’s in this app
 
-- **SQLite data layer** (`data/carbid.sqlite`, auto-created) with `User`, `Auction`, and `Bid`
+- **SQLite data layer** (`data/carbid.sqlite`, auto-created) with `User`, `Auction`, `Bid`, and `Watch`
 - **14 seeded demo auctions** (mix of ending-soon + active) with Unsplash photos
 - **Home browse** — photo cards, search, make / year filters, sort (ending soon / newest / highest bid)
-- **Auction detail** `/auctions/[id]` — gallery, specs, live countdown, bid history, place-bid form
-- **Bidding** — €50 minimum increment; rejects low bids; updates current bid; outbid messaging
-- **Lightweight identity** — name + email on each bid (full accounts later)
-- **Bidding API** — `POST /api/auctions/[id]/bids`
+- **Auction detail** `/auctions/[id]` — gallery, specs, live countdown, bid history, place-bid form, watch star
+- **Accounts** — email + password sign up / sign in / sign out (httpOnly session cookie, scrypt password hash)
+- **Bidding** — requires sign-in; €50 minimum increment; rejects low bids; updates current bid; outbid messaging
+- **Watchlist** — star/unstar from auction detail; **Watching** page lists saved auctions with current bid + time left
+- **Bidding API** — `POST /api/auctions/[id]/bids` (session cookie required)
 
 Currency is **EUR** throughout.
 
@@ -39,31 +40,59 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The SQLite file is created and seeded automatically on first request if missing (or if every auction has already ended).
+The SQLite file is created and seeded automatically on first request if missing (or if every auction has already ended). Existing DBs migrate in place (`password_hash` / `role` on `users`, plus `watches`).
 
 ```bash
-pnpm db:seed   # force re-seed with fresh end times
+pnpm db:seed   # force re-seed with fresh end times + demo passwords
 pnpm build     # production build
 pnpm start     # serve production build
 pnpm lint
 ```
 
+Optional: set `CARBID_SESSION_SECRET` for signed session cookies (a local default is used in development).
+
 ## Demo tips
+
+### Browse + bid
 
 1. Open home — several auctions should show **ending soon** (amber countdown).
 2. Open **Ferrari 308** or **Porsche 911** for a short countdown + rich bid history.
-3. Place a bid as `Demo Bidder` / `demo@carbid.local` at the suggested minimum (or higher).
-4. Open the same auction in another profile (or change email) and bid again to see **outbid** state.
-5. Try a bid below the minimum — API and form both reject it.
-6. Filters: search `Porsche`, make `BMW`, year `1980`–`1995`, sort **Highest bid**.
+3. Sign in (nav → **Sign in**) as `demo@carbid.local` / `demo1234`.
+4. Place a bid at the suggested minimum (or higher).
+5. Sign out, then sign in as `mira@demo.carbid` / `demo1234` and bid again to see **outbid** state.
+6. Try a bid below the minimum — API and form both reject it.
+7. Filters: search `Porsche`, make `BMW`, year `1980`–`1995`, sort **Highest bid**.
+
+### Auth + watchlist
+
+1. **Sign up** at `/signup` with any email/password (min 6 chars), or use a seeded account.
+2. On an auction detail page, click **Watch** — the button turns into **Watching**.
+3. Open **Watching** in the nav — starred auctions appear with current bid + time left.
+4. Click **Watching** again on the detail page to unstar; the Watching list updates.
+5. Sign out — bidding and watch toggles require sign-in again.
+
+All seeded accounts share password `demo1234`:
+
+| Email | Name |
+|---|---|
+| `demo@carbid.local` | Demo Bidder |
+| `alex@demo.carbid` | Alex Rivera |
+| `mira@demo.carbid` | Mira Chen |
+| `jonas@demo.carbid` | Jonas Keller |
+| `sofia@demo.carbid` | Sofia Rossi |
 
 ### Bid API example
+
+Sign in via the browser first (so the session cookie is set), or use curl with a cookie jar after posting the sign-in form. Body only needs the amount:
 
 ```bash
 curl -s -X POST http://localhost:3000/api/auctions/porsche-911-carrera/bids \
   -H 'content-type: application/json' \
-  -d '{"amount":69000,"bidderName":"Demo Bidder","bidderEmail":"demo@carbid.local"}'
+  -H "cookie: carbid_session=<your-session-cookie>" \
+  -d '{"amount":69000}'
 ```
+
+Unauthenticated requests return `401`.
 
 ## Product principles
 
@@ -78,5 +107,5 @@ curl -s -X POST http://localhost:3000/api/auctions/porsche-911-carrera/bids \
 2. ~~Domain model + seed auctions~~
 3. ~~Browse + filters UI~~
 4. ~~Detail + bidding API~~
-5. Auth + watchlist
+5. ~~Auth + watchlist~~
 6. Polish + publishable demo

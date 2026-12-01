@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
 import { placeBid } from "@/lib/bids";
 import { formatBid } from "@/lib/format";
 
@@ -7,12 +8,18 @@ type RouteContext = {
 };
 
 export async function POST(request: Request, context: RouteContext) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { ok: false, error: "Sign in to place a bid." },
+      { status: 401 },
+    );
+  }
+
   const { id } = await context.params;
 
   let body: {
     amount?: number;
-    bidderName?: string;
-    bidderEmail?: string;
   };
 
   try {
@@ -27,8 +34,8 @@ export async function POST(request: Request, context: RouteContext) {
   const result = await placeBid({
     auctionId: id,
     amount: Number(body.amount),
-    bidderName: String(body.bidderName ?? ""),
-    bidderEmail: String(body.bidderEmail ?? ""),
+    bidderName: user.name,
+    bidderEmail: user.email,
   });
 
   if (!result.ok) {
