@@ -18,7 +18,7 @@ async function SiteNav() {
 
   return (
     <nav className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-sm text-muted">
-      <Link href="/" className="transition-colors hover:text-foreground">
+      <Link href="/#auctions" className="transition-colors hover:text-foreground">
         Auctions
       </Link>
       <Link
@@ -53,18 +53,26 @@ async function SiteNav() {
   );
 }
 
-export function SiteHeader() {
+export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   return (
-    <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-6">
-      <Link
-        href="/"
-        className="font-[family-name:var(--font-display)] text-xl font-extrabold tracking-tight text-foreground transition-colors hover:text-accent"
-      >
-        CarBid
-      </Link>
-      <Suspense fallback={<NavSkeleton />}>
-        <SiteNav />
-      </Suspense>
+    <header
+      className={
+        overlay
+          ? "absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-background/80 via-background/35 to-transparent"
+          : "border-b border-line/70 bg-background/70 backdrop-blur-md"
+      }
+    >
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-5">
+        <Link
+          href="/"
+          className="font-[family-name:var(--font-display)] text-lg font-extrabold tracking-tight text-foreground transition-colors hover:text-accent"
+        >
+          CarBid
+        </Link>
+        <Suspense fallback={<NavSkeleton />}>
+          <SiteNav />
+        </Suspense>
+      </div>
     </header>
   );
 }

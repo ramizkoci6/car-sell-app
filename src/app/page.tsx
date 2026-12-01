@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { AuctionCard } from "@/components/auction-card";
 import { AuctionFilters } from "@/components/auction-filters";
+import { EmptyBrowseState } from "@/components/empty-state";
+import { HomeHero } from "@/components/home-hero";
 import { SiteHeader } from "@/components/site-header";
 import { listAuctions, listMakes } from "@/lib/auctions";
 import type { AuctionFilters as Filters } from "@/lib/types";
@@ -33,24 +35,25 @@ function parseFilters(
 
 export default function Home({ searchParams }: HomeProps) {
   return (
-    <div className="flex flex-1 flex-col">
-      <SiteHeader />
+    <div className="relative flex flex-1 flex-col">
+      <SiteHeader overlay />
+      <HomeHero />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 pb-16">
-        <section className="animate-rise border-b border-line pb-10 pt-4">
-          <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-accent">
-            Live auctions
-          </p>
-          <h1 className="max-w-3xl font-[family-name:var(--font-display)] text-5xl font-extrabold leading-[1.05] tracking-tight text-foreground sm:text-6xl">
-            CarBid
-          </h1>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
-            Browse ending-soon classics and place bids in euros. Clean listing
-            cards, a live countdown, and a €50 minimum increment.
-          </p>
-        </section>
+      <main
+        id="auctions"
+        className="mx-auto w-full max-w-6xl flex-1 scroll-mt-8 px-6 pb-16 pt-10"
+      >
+        <section className="animate-rise space-y-8">
+          <div className="max-w-2xl">
+            <h2 className="font-[family-name:var(--font-display)] text-3xl font-bold tracking-tight sm:text-4xl">
+              Ending soon
+            </h2>
+            <p className="mt-3 text-muted">
+              Search and filter the live board — urgency badges mark auctions
+              under six hours.
+            </p>
+          </div>
 
-        <section className="animate-rise-delay space-y-8 pt-8">
           <Suspense
             fallback={
               <div className="h-40 animate-pulse rounded-2xl border border-line bg-surface/50" />
@@ -80,27 +83,28 @@ async function FiltersAndGrid({
     listMakes(),
   ]);
 
+  const heading =
+    filters.sort === "highest"
+      ? "Highest bids"
+      : filters.sort === "newest"
+        ? "Newest listings"
+        : "Live board";
+
   return (
     <>
       <AuctionFilters makes={makes} />
 
       <div className="flex items-end justify-between gap-4">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight">
-          {filters.sort === "highest"
-            ? "Highest bids"
-            : filters.sort === "newest"
-              ? "Newest listings"
-              : "Ending soon"}
-        </h2>
+        <h3 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight">
+          {heading}
+        </h3>
         <span className="text-sm text-muted">
           {auctions.length} auction{auctions.length === 1 ? "" : "s"}
         </span>
       </div>
 
       {auctions.length === 0 ? (
-        <p className="rounded-2xl border border-line bg-surface px-5 py-10 text-center text-muted">
-          No auctions match those filters. Reset and try again.
-        </p>
+        <EmptyBrowseState />
       ) : (
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {auctions.map((auction) => (

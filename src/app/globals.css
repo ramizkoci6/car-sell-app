@@ -1,15 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0f1419;
-  --foreground: #f2efe8;
-  --muted: #9aa3ad;
-  --surface: #1a222c;
-  --surface-hover: #243040;
-  --accent: #e8a54b;
-  --accent-soft: #f0c27a;
-  --line: rgba(242, 239, 232, 0.12);
-  --hero-glow: rgba(232, 165, 75, 0.16);
+  --background: #0c1116;
+  --foreground: #f3efe6;
+  --muted: #9aa4af;
+  --surface: #161e27;
+  --surface-hover: #1f2a36;
+  --accent: #d88c3a;
+  --accent-soft: #e8b067;
+  --danger: #e07070;
+  --success: #6fbf8f;
+  --line: rgba(243, 239, 230, 0.12);
+  --hero-glow: rgba(216, 140, 58, 0.14);
 }
 
 @theme inline {
@@ -20,6 +22,8 @@
   --color-surface-hover: var(--surface-hover);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
   --color-line: var(--line);
   --font-sans: var(--font-body);
   --font-display: var(--font-display);
@@ -27,8 +31,8 @@
 
 body {
   background:
-    radial-gradient(1200px 600px at 12% -10%, var(--hero-glow), transparent 55%),
-    radial-gradient(900px 500px at 90% 0%, rgba(70, 110, 150, 0.18), transparent 50%),
+    radial-gradient(1100px 520px at 8% -8%, var(--hero-glow), transparent 58%),
+    radial-gradient(800px 480px at 92% 4%, rgba(58, 92, 122, 0.16), transparent 52%),
     var(--background);
   color: var(--foreground);
   font-family: var(--font-body), ui-sans-serif, sans-serif;
@@ -37,7 +41,7 @@ body {
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
@@ -45,13 +49,32 @@ body {
   }
 }
 
+@keyframes hero-pan {
+  from {
+    transform: scale(1.08) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.14) translate3d(-1.5%, -1%, 0);
+  }
+}
+
 @keyframes pulse-soft {
   0%,
   100% {
-    opacity: 0.55;
+    opacity: 0.7;
   }
   50% {
     opacity: 1;
+  }
+}
+
+@keyframes urgency-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(216, 140, 58, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(216, 140, 58, 0);
   }
 }
 
@@ -63,6 +86,31 @@ body {
   animation: rise-in 0.8s ease-out 0.12s both;
 }
 
+.animate-rise-late {
+  animation: rise-in 0.85s ease-out 0.22s both;
+}
+
+.animate-hero-pan {
+  animation: hero-pan 18s ease-out forwards;
+}
+
 .animate-pulse-soft {
-  animation: pulse-soft 2.4s ease-in-out infinite;
+  animation: pulse-soft 2.2s ease-in-out infinite;
+}
+
+.animate-urgency {
+  animation:
+    pulse-soft 1.6s ease-in-out infinite,
+    urgency-glow 1.8s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-rise-delay,
+  .animate-rise-late,
+  .animate-hero-pan,
+  .animate-pulse-soft,
+  .animate-urgency {
+    animation: none;
+  }
 }

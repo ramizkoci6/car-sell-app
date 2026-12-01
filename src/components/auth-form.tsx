@@ -65,6 +65,11 @@ export function SignInForm({ next = "/" }: { next?: string }) {
         {pending ? "Signing in…" : "Sign in"}
       </button>
 
+      <p className="rounded-lg border border-line/80 bg-background/40 px-3 py-2 text-xs leading-relaxed text-muted">
+        Demo: <span className="text-foreground">demo@carbid.local</span> /{" "}
+        <span className="text-foreground">demo1234</span>
+      </p>
+
       <p className="text-center text-sm text-muted">
         New here?{" "}
         <Link

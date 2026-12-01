@@ -17,8 +17,8 @@ Repo: [`ramizkoci6/car-sell-app`](https://github.com/ramizkoci6/car-sell-app)
 
 - **SQLite data layer** (`data/carbid.sqlite`, auto-created) with `User`, `Auction`, `Bid`, and `Watch`
 - **14 seeded demo auctions** (mix of ending-soon + active) with Unsplash photos
-- **Home browse** — photo cards, search, make / year filters, sort (ending soon / newest / highest bid)
-- **Auction detail** `/auctions/[id]` — gallery, specs, live countdown, bid history, place-bid form, watch star
+- **Brand-first home** — full-bleed hero, live board with search / make / year filters, sort (ending soon / newest / highest bid)
+- **Auction detail** `/auctions/[id]` — gallery, specs, urgency countdown, bid history, place-bid form, watch star
 - **Accounts** — email + password sign up / sign in / sign out (httpOnly session cookie, scrypt password hash)
 - **Bidding** — requires sign-in; €50 minimum increment; rejects low bids; updates current bid; outbid messaging
 - **Watchlist** — star/unstar from auction detail; **Watching** page lists saved auctions with current bid + time left
@@ -49,13 +49,18 @@ pnpm start     # serve production build
 pnpm lint
 ```
 
-Optional: set `CARBID_SESSION_SECRET` for signed session cookies (a local default is used in development).
+### Environment
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `CARBID_SESSION_SECRET` | Recommended in production / publish | Signs session cookies. Local/dev falls back to a fixed default. |
+| `CARBID_DB_PATH` | Optional | Absolute or cwd-relative path to the SQLite file (default `data/carbid.sqlite`). Use when the app cwd is not writable. |
 
 ## Demo tips
 
 ### Browse + bid
 
-1. Open home — several auctions should show **ending soon** (amber countdown).
+1. Open home — hero + live board; several auctions should show **ending soon** (amber countdown / seconds under 1h).
 2. Open **Ferrari 308** or **Porsche 911** for a short countdown + rich bid history.
 3. Sign in (nav → **Sign in**) as `demo@carbid.local` / `demo1234`.
 4. Place a bid at the suggested minimum (or higher).
@@ -94,6 +99,18 @@ curl -s -X POST http://localhost:3000/api/auctions/porsche-911-carrera/bids \
 
 Unauthenticated requests return `401`.
 
+## Cursor publish-app notes
+
+This demo is meant to be publishable with Cursor **publish-app**. Before publishing:
+
+1. **Native module** — `better-sqlite3` must compile for the publish runtime (Node native addon). Prefer a Node host that can build/install native deps; pure edge/serverless without native FS may not work.
+2. **Writable SQLite path** — the app creates `data/carbid.sqlite` under the process cwd by default. If the published filesystem is read-only at the project root, set `CARBID_DB_PATH` to a writable location (for example `/tmp/carbid.sqlite`). Note: `/tmp` storage is ephemeral — seed reloads when the file is gone or all auctions have ended.
+3. **Session secret** — set `CARBID_SESSION_SECRET` to a long random string so cookies stay valid across restarts. Bind it via Cursor app secrets if available; do not commit a production secret.
+4. **No other secrets required** — Unsplash image URLs are public; demo accounts are intentionally public for walkthroughs.
+5. **Outbound images** — listing photos load from `images.unsplash.com` (already allowlisted in `next.config.ts`).
+
+Publish from the repo root after `pnpm build` succeeds locally.
+
 ## Product principles
 
 - Auction detail is the hero surface (BaT-style), not a cluttered dashboard.
@@ -101,11 +118,11 @@ Unauthenticated requests return `401`.
 - Filters stay secondary to browsing.
 - Demo must work end-to-end without payment rails.
 
-## Next delivery steps
+## Delivery status
 
 1. ~~Create GitHub repo + Next.js scaffold~~
 2. ~~Domain model + seed auctions~~
 3. ~~Browse + filters UI~~
 4. ~~Detail + bidding API~~
 5. ~~Auth + watchlist~~
-6. Polish + publishable demo
+6. ~~Polish + publishable demo~~

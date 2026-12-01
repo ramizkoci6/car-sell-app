@@ -55,11 +55,18 @@ export function BidForm({
       </div>
 
       {ended ? (
-        <p className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-muted">
-          Bidding is closed for this auction.
-        </p>
+        <div className="space-y-2 rounded-xl border border-line bg-surface px-4 py-3">
+          <p className="font-[family-name:var(--font-display)] text-sm font-semibold tracking-tight">
+            Bidding closed
+          </p>
+          <p className="text-sm text-muted">
+            {highBidderEmail
+              ? "This auction has ended. The high bidder wins."
+              : "This auction ended with no bids."}
+          </p>
+        </div>
       ) : !user ? (
-        <div className="space-y-3 rounded-lg border border-line bg-surface px-3 py-3">
+        <div className="space-y-3 rounded-xl border border-line bg-surface px-4 py-4">
           <p className="text-sm text-muted">
             Sign in to place a bid on this auction.
           </p>
@@ -106,31 +113,56 @@ export function BidForm({
       )}
 
       {state.status === "error" ? (
-        <p className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-          {state.error}
-          {typeof state.minBid === "number"
-            ? ` Minimum is ${formatBid(state.minBid)}.`
-            : null}
-        </p>
+        <div
+          role="alert"
+          className="rounded-xl border border-danger/35 bg-danger/10 px-4 py-3 text-sm text-red-100"
+        >
+          <p className="font-semibold tracking-tight">Bid rejected</p>
+          <p className="mt-1 text-red-100/90">
+            {state.error}
+            {typeof state.minBid === "number"
+              ? ` Minimum is ${formatBid(state.minBid)}.`
+              : null}
+          </p>
+        </div>
       ) : null}
 
       {state.status === "success" ? (
-        <p className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
-          Bid placed at {formatBid(state.amount)}. You are the high bidder.
-        </p>
+        <div
+          role="status"
+          className="rounded-xl border border-success/35 bg-success/10 px-4 py-3 text-sm text-emerald-100"
+        >
+          <p className="font-semibold tracking-tight">You&apos;re high bidder</p>
+          <p className="mt-1 text-emerald-100/90">
+            Bid placed at {formatBid(state.amount)}. Watch the countdown — you
+            can be outbid until the end.
+          </p>
+        </div>
       ) : null}
 
       {showOutbidBanner ? (
-        <p className="rounded-lg border border-accent/35 bg-accent/10 px-3 py-2 text-sm text-accent-soft">
-          You are outbid — raise to at least {formatBid(required)} to take the
-          lead.
-        </p>
+        <div
+          role="status"
+          className="animate-urgency rounded-xl border border-accent/50 bg-accent/15 px-4 py-3 text-sm text-accent-soft"
+        >
+          <p className="font-semibold tracking-tight text-accent">Outbid</p>
+          <p className="mt-1">
+            Someone else leads. Raise to at least {formatBid(required)} to take
+            the lead again.
+          </p>
+        </div>
       ) : null}
 
       {!ended && youAreHigh && state.status !== "success" ? (
-        <p className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
-          You hold the high bid.
-        </p>
+        <div
+          role="status"
+          className="rounded-xl border border-success/35 bg-success/10 px-4 py-3 text-sm text-emerald-100"
+        >
+          <p className="font-semibold tracking-tight">You hold the high bid</p>
+          <p className="mt-1 text-emerald-100/90">
+            Stay signed in and watch the clock — another bid can still pass you.
+          </p>
+        </div>
       ) : null}
     </div>
   );
