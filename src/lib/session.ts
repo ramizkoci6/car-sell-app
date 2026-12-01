@@ -1,14 +1,26 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
 export const SESSION_COOKIE = "carbid_session";
 const SESSION_DAYS = 14;
 
+/** Ephemeral signing key for local/dev only — never shipped as a fixed string. */
+let devSessionSecret: string | undefined;
+
 function sessionSecret(): string {
-  return (
-    process.env.CARBID_SESSION_SECRET ??
-    "carbid-local-dev-secret-change-me-in-prod"
-  );
+  const fromEnv = process.env.CARBID_SESSION_SECRET?.trim();
+  if (fromEnv) return fromEnv;
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "CARBID_SESSION_SECRET must be set in production (no default secret).",
+    );
+  }
+
+  if (!devSessionSecret) {
+    devSessionSecret = randomBytes(32).toString("hex");
+  }
+  return devSessionSecret;
 }
 
 function sign(value: string): string {
