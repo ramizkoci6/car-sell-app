@@ -1,18 +1,43 @@
-import Link from "next/link";
-import { PLACEHOLDER_AUCTIONS, formatBid } from "@/lib/auctions";
+import { Suspense } from "react";
+import { AuctionCard } from "@/components/auction-card";
+import { AuctionFilters } from "@/components/auction-filters";
+import { SiteHeader } from "@/components/site-header";
+import { listAuctions, listMakes } from "@/lib/auctions";
+import type { AuctionFilters as Filters } from "@/lib/types";
 
-export default function Home() {
+type HomeProps = PageProps<"/">;
+
+function parseFilters(
+  searchParams: Record<string, string | string[] | undefined>,
+): Filters {
+  const read = (key: string) => {
+    const value = searchParams[key];
+    return Array.isArray(value) ? value[0] : value;
+  };
+
+  const yearMinRaw = read("yearMin");
+  const yearMaxRaw = read("yearMax");
+  const sortRaw = read("sort");
+
+  return {
+    q: read("q") || undefined,
+    make: read("make") || undefined,
+    yearMin: yearMinRaw ? Number(yearMinRaw) : undefined,
+    yearMax: yearMaxRaw ? Number(yearMaxRaw) : undefined,
+    sort:
+      sortRaw === "newest" || sortRaw === "highest" || sortRaw === "ending"
+        ? sortRaw
+        : "ending",
+  };
+}
+
+export default function Home({ searchParams }: HomeProps) {
   return (
     <div className="flex flex-1 flex-col">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
-        <p className="font-[family-name:var(--font-display)] text-xl font-extrabold tracking-tight text-foreground">
-          CarBid
-        </p>
-        <p className="text-sm text-muted">Browse · Bid · Watch</p>
-      </header>
+      <SiteHeader />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 pb-16">
-        <section className="animate-rise border-b border-line pb-12 pt-6">
+        <section className="animate-rise border-b border-line pb-10 pt-4">
           <p className="mb-3 text-sm font-medium uppercase tracking-[0.18em] text-accent">
             Live auctions
           </p>
@@ -20,58 +45,69 @@ export default function Home() {
             CarBid
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
-            Browse ending-soon cars and place bids. Placeholder grid for the
-            browse + bid MVP — auth and live bidding come next.
+            Browse ending-soon classics and place bids in euros. Clean listing
+            cards, a live countdown, and a €50 minimum increment.
           </p>
         </section>
 
-        <section className="animate-rise-delay pt-10">
-          <div className="mb-6 flex items-end justify-between gap-4">
-            <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight">
-              Ending soon
-            </h2>
-            <span className="animate-pulse-soft text-sm text-accent">
-              Demo inventory
-            </span>
-          </div>
-
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {PLACEHOLDER_AUCTIONS.map((auction) => (
-              <li key={auction.id}>
-                <Link
-                  href={`/auctions/${auction.id}`}
-                  className="group block overflow-hidden rounded-2xl border border-line bg-surface transition duration-300 hover:-translate-y-0.5 hover:border-accent/40 hover:bg-surface-hover"
-                >
-                  <div className="relative aspect-[16/10] bg-[linear-gradient(145deg,#2a3544_0%,#151b23_55%,#1f2a38_100%)]">
-                    <div className="absolute inset-0 opacity-40 [background-image:radial-gradient(circle_at_30%_20%,rgba(232,165,75,0.35),transparent_45%),radial-gradient(circle_at_80%_80%,rgba(120,160,200,0.25),transparent_40%)]" />
-                    <div className="absolute bottom-3 left-3 rounded-md bg-black/45 px-2.5 py-1 text-xs font-medium text-foreground backdrop-blur-sm">
-                      {auction.endsIn} left
-                    </div>
-                  </div>
-                  <div className="space-y-2 p-4">
-                    <h3 className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight transition-colors group-hover:text-accent-soft">
-                      {auction.year} {auction.make} {auction.model}
-                    </h3>
-                    <p className="text-sm text-muted">
-                      {auction.mileage} · {auction.location}
-                    </p>
-                    <p className="text-sm">
-                      <span className="text-muted">Current bid </span>
-                      <span className="font-semibold text-accent">
-                        {formatBid(auction.currentBid)}
-                      </span>
-                    </p>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <section className="animate-rise-delay space-y-8 pt-8">
+          <Suspense
+            fallback={
+              <div className="h-40 animate-pulse rounded-2xl border border-line bg-surface/50" />
+            }
+          >
+            <FiltersAndGrid searchParams={searchParams} />
+          </Suspense>
         </section>
       </main>
 
       <footer className="border-t border-line px-6 py-6 text-center text-sm text-muted">
-        CarBid scaffold · Next.js App Router · browse + bid MVP
+        CarBid · browse + bid MVP · SQLite demo seed
       </footer>
     </div>
+  );
+}
+
+async function FiltersAndGrid({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const filters = parseFilters(params);
+  const [auctions, makes] = await Promise.all([
+    listAuctions(filters),
+    listMakes(),
+  ]);
+
+  return (
+    <>
+      <AuctionFilters makes={makes} />
+
+      <div className="flex items-end justify-between gap-4">
+        <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight">
+          {filters.sort === "highest"
+            ? "Highest bids"
+            : filters.sort === "newest"
+              ? "Newest listings"
+              : "Ending soon"}
+        </h2>
+        <span className="text-sm text-muted">
+          {auctions.length} auction{auctions.length === 1 ? "" : "s"}
+        </span>
+      </div>
+
+      {auctions.length === 0 ? (
+        <p className="rounded-2xl border border-line bg-surface px-5 py-10 text-center text-muted">
+          No auctions match those filters. Reset and try again.
+        </p>
+      ) : (
+        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {auctions.map((auction) => (
+            <AuctionCard key={auction.id} auction={auction} />
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

@@ -1,0 +1,63 @@
+import { NextResponse } from "next/server";
+import { placeBid } from "@/lib/bids";
+import { formatBid } from "@/lib/format";
+
+type RouteContext = {
+  params: Promise<{ id: string }>;
+};
+
+export async function POST(request: Request, context: RouteContext) {
+  const { id } = await context.params;
+
+  let body: {
+    amount?: number;
+    bidderName?: string;
+    bidderEmail?: string;
+  };
+
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: "Expected JSON body." },
+      { status: 400 },
+    );
+  }
+
+  const result = await placeBid({
+    auctionId: id,
+    amount: Number(body.amount),
+    bidderName: String(body.bidderName ?? ""),
+    bidderEmail: String(body.bidderEmail ?? ""),
+  });
+
+  if (!result.ok) {
+    const status = result.error === "Auction not found." ? 404 : 400;
+    return NextResponse.json(
+      {
+        ok: false,
+        error: result.error,
+        minBid: result.minBid,
+        currentBid: result.currentBid,
+        minBidFormatted:
+          typeof result.minBid === "number"
+            ? formatBid(result.minBid)
+            : undefined,
+      },
+      { status },
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    outbid: result.outbid,
+    bid: result.bid,
+    auction: {
+      id: result.auction.id,
+      currentBid: result.auction.currentBid,
+      currentBidFormatted: formatBid(result.auction.currentBid),
+      endsAt: result.auction.endsAt,
+      status: result.auction.status,
+    },
+  });
+}
