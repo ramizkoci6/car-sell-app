@@ -53,7 +53,7 @@ pnpm lint
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `CARBID_SESSION_SECRET` | Recommended in production / publish | Signs session cookies. Local/dev falls back to a fixed default. |
+| `CARBID_SESSION_SECRET` | Required in production / publish | Signs session cookies. Production fails closed if unset. Local/dev uses an ephemeral in-memory secret when unset (not a fixed default). |
 | `CARBID_DB_PATH` | Optional | Absolute or cwd-relative path to the SQLite file (default `data/carbid.sqlite`). Use when the app cwd is not writable. |
 
 ## Demo tips
@@ -105,7 +105,7 @@ This demo is meant to be publishable with Cursor **publish-app**. Before publish
 
 1. **Native module** — `better-sqlite3` must compile for the publish runtime (Node native addon). Prefer a Node host that can build/install native deps; pure edge/serverless without native FS may not work.
 2. **Writable SQLite path** — the app creates `data/carbid.sqlite` under the process cwd by default. If the published filesystem is read-only at the project root, set `CARBID_DB_PATH` to a writable location (for example `/tmp/carbid.sqlite`). Note: `/tmp` storage is ephemeral — seed reloads when the file is gone or all auctions have ended.
-3. **Session secret** — set `CARBID_SESSION_SECRET` to a long random string so cookies stay valid across restarts. Bind it via Cursor app secrets if available; do not commit a production secret.
+3. **Session secret** — set `CARBID_SESSION_SECRET` to a long random string (required for publish/production; the app throws if it is missing). Bind it via Cursor app secrets if available; do not commit a production secret.
 4. **No other secrets required** — Unsplash image URLs are public; demo accounts are intentionally public for walkthroughs.
 5. **Outbound images** — listing photos load from `images.unsplash.com` (already allowlisted in `next.config.ts`).
 
