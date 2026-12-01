@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+:root {
+  --background: #0f1419;
+  --foreground: #f2efe8;
+  --muted: #9aa3ad;
+  --surface: #1a222c;
+  --surface-hover: #243040;
+  --accent: #e8a54b;
+  --accent-soft: #f0c27a;
+  --line: rgba(242, 239, 232, 0.12);
+  --hero-glow: rgba(232, 165, 75, 0.16);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-line: var(--line);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 12% -10%, var(--hero-glow), transparent 55%),
+    radial-gradient(900px 500px at 90% 0%, rgba(70, 110, 150, 0.18), transparent 50%),
+    var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body), ui-sans-serif, sans-serif;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.7s ease-out both;
+}
+
+.animate-rise-delay {
+  animation: rise-in 0.8s ease-out 0.12s both;
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft 2.4s ease-in-out infinite;
+}
