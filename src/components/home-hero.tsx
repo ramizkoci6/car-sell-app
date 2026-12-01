@@ -6,7 +6,7 @@ const HERO_IMAGE =
 
 export function HomeHero() {
   return (
-    <section className="relative isolate min-h-[78vh] overflow-hidden border-b border-line">
+    <section className="relative isolate min-h-[100svh] overflow-hidden border-b border-line">
       <Image
         src={HERO_IMAGE}
         alt=""
@@ -24,7 +24,7 @@ export function HomeHero() {
         className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_40%,rgba(216,140,58,0.18),transparent_55%)]"
       />
 
-      <div className="relative mx-auto flex min-h-[78vh] w-full max-w-6xl flex-col justify-end px-6 pb-16 pt-28 sm:pb-20">
+      <div className="relative mx-auto flex min-h-[100svh] w-full max-w-6xl flex-col justify-end px-6 pb-16 pt-28 sm:pb-24">
         <p className="animate-rise mb-4 text-sm font-medium uppercase tracking-[0.22em] text-accent">
           Live car auctions
         </p>
