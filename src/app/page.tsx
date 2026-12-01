@@ -62,7 +62,7 @@ export default function Home({ searchParams }: HomeProps) {
       </main>
 
       <footer className="border-t border-line px-6 py-6 text-center text-sm text-muted">
-        CarBid · browse + bid MVP · SQLite demo seed
+        CarBid · browse, bid, watch · SQLite demo seed
       </footer>
     </div>
   );

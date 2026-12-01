@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { BidForm } from "@/components/bid-form";
@@ -6,6 +5,8 @@ import { BidHistory } from "@/components/bid-history";
 import { Countdown } from "@/components/countdown";
 import { Gallery } from "@/components/gallery";
 import { SiteHeader } from "@/components/site-header";
+import { WatchButton } from "@/components/watch-button";
+import { getCurrentUser } from "@/lib/auth";
 import {
   formatBid,
   formatMileage,
@@ -15,6 +16,7 @@ import {
   listBids,
   titleFor,
 } from "@/lib/auctions";
+import { isWatching } from "@/lib/watchlist";
 
 export async function generateStaticParams() {
   const ids = await listAuctionIds();
@@ -26,13 +28,7 @@ export default function AuctionDetailPage({
 }: PageProps<"/auctions/[id]">) {
   return (
     <div className="flex flex-1 flex-col">
-      <SiteHeader
-        right={
-          <Link href="/" className="hover:text-foreground">
-            ← All auctions
-          </Link>
-        }
-      />
+      <SiteHeader />
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-6 pb-16">
         <Suspense
@@ -61,27 +57,40 @@ async function AuctionDetail({
     notFound();
   }
 
-  const [bids, highBid] = await Promise.all([
+  const [bids, highBid, user] = await Promise.all([
     listBids(auction.id),
     getHighBid(auction.id),
+    getCurrentUser(),
   ]);
+
+  const watching = user
+    ? await isWatching(user.id, auction.id)
+    : false;
 
   return (
     <div className="space-y-8">
       <Gallery images={auction.images} alt={titleFor(auction)} />
 
       <div className="animate-rise space-y-6">
-        <div>
-          <p className="mb-2 text-sm font-medium uppercase tracking-[0.16em] text-accent">
-            {auction.status === "ended" ? "Ended auction" : "Live auction"}
-          </p>
-          <h1 className="font-[family-name:var(--font-display)] text-3xl font-extrabold tracking-tight sm:text-4xl">
-            {titleFor(auction)}
-          </h1>
-          <p className="mt-3 text-muted">
-            {formatMileage(auction.mileage)} · {auction.transmission} ·{" "}
-            {auction.location}
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="mb-2 text-sm font-medium uppercase tracking-[0.16em] text-accent">
+              {auction.status === "ended" ? "Ended auction" : "Live auction"}
+            </p>
+            <h1 className="font-[family-name:var(--font-display)] text-3xl font-extrabold tracking-tight sm:text-4xl">
+              {titleFor(auction)}
+            </h1>
+            <p className="mt-3 text-muted">
+              {formatMileage(auction.mileage)} · {auction.transmission} ·{" "}
+              {auction.location}
+            </p>
+          </div>
+          <WatchButton
+            auctionId={auction.id}
+            initialWatching={watching}
+            signedIn={Boolean(user)}
+            returnTo={`/auctions/${auction.id}`}
+          />
         </div>
 
         <div className="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-3">
@@ -163,6 +172,7 @@ async function AuctionDetail({
             <BidForm
               auction={auction}
               highBidderEmail={highBid?.bidderEmail}
+              user={user}
             />
           </aside>
         </div>

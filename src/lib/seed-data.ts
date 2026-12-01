@@ -19,6 +19,9 @@ type SeedAuction = Omit<
   }>;
 };
 
+/** Shared password for all seeded accounts (demo only). */
+export const DEMO_PASSWORD = "demo1234";
+
 export const DEMO_USERS: User[] = [
   { id: "user-alex", name: "Alex Rivera", email: "alex@demo.carbid" },
   { id: "user-mira", name: "Mira Chen", email: "mira@demo.carbid" },

@@ -1,5 +1,7 @@
 export type AuctionStatus = "active" | "ended";
 
+export type UserRole = "buyer" | "seller";
+
 export type Auction = {
   id: string;
   year: number;
@@ -31,6 +33,10 @@ export type User = {
   id: string;
   name: string;
   email: string;
+};
+
+export type AuthUser = User & {
+  role: UserRole;
 };
 
 export type AuctionFilters = {

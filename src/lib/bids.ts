@@ -14,11 +14,11 @@ export async function placeBid(input: PlaceBidInput): Promise<PlaceBidResult> {
   const amount = Math.round(Number(input.amount));
 
   if (!bidderName || bidderName.length < 2) {
-    return { ok: false, error: "Enter a bidder name (at least 2 characters)." };
+    return { ok: false, error: "Sign in to place a bid." };
   }
 
   if (!bidderEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(bidderEmail)) {
-    return { ok: false, error: "Enter a valid email address." };
+    return { ok: false, error: "Sign in to place a bid." };
   }
 
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -61,7 +61,9 @@ export async function placeBid(input: PlaceBidInput): Promise<PlaceBidResult> {
   const tx = db.transaction(() => {
     // Re-check inside the transaction against the latest current bid.
     const fresh = db
-      .prepare(`SELECT current_bid, min_increment, ends_at, status FROM auctions WHERE id = ?`)
+      .prepare(
+        `SELECT current_bid, min_increment, ends_at, status FROM auctions WHERE id = ?`,
+      )
       .get(auction.id) as
       | {
           current_bid: number;
@@ -98,16 +100,14 @@ export async function placeBid(input: PlaceBidInput): Promise<PlaceBidResult> {
       auction.id,
     );
 
-    // Upsert demo user by email for lightweight identity.
+    // Keep the signed-in user's display name in sync; never wipe password_hash.
     const existing = db
       .prepare(`SELECT id FROM users WHERE email = ?`)
       .get(bidderEmail) as { id: string } | undefined;
     if (!existing) {
-      db.prepare(`INSERT INTO users (id, name, email) VALUES (?, ?, ?)`).run(
-        randomUUID(),
-        bidderName,
-        bidderEmail,
-      );
+      db.prepare(
+        `INSERT INTO users (id, name, email, password_hash, role) VALUES (?, ?, ?, NULL, 'buyer')`,
+      ).run(randomUUID(), bidderName, bidderEmail);
     } else {
       db.prepare(`UPDATE users SET name = ? WHERE email = ?`).run(
         bidderName,

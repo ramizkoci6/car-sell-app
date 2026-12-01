@@ -1,13 +1,46 @@
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { buildSeedRows } from "@/lib/seed-data";
+import { hashPassword } from "@/lib/password";
+import { buildSeedRows, DEMO_PASSWORD } from "@/lib/seed-data";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "carbid.sqlite");
 
 declare global {
   var __carbidDb: Database.Database | undefined;
+}
+
+function tableColumns(db: Database.Database, table: string): Set<string> {
+  const rows = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{
+    name: string;
+  }>;
+  return new Set(rows.map((row) => row.name));
+}
+
+function migrateSchema(db: Database.Database) {
+  const userCols = tableColumns(db, "users");
+  if (!userCols.has("password_hash")) {
+    db.exec(`ALTER TABLE users ADD COLUMN password_hash TEXT`);
+  }
+  if (!userCols.has("role")) {
+    db.exec(
+      `ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'buyer'`,
+    );
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS watches (
+      user_id TEXT NOT NULL,
+      auction_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, auction_id),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (auction_id) REFERENCES auctions(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_watches_user ON watches(user_id, created_at DESC);
+  `);
 }
 
 function createSchema(db: Database.Database) {
@@ -18,7 +51,9 @@ function createSchema(db: Database.Database) {
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
-      email TEXT NOT NULL UNIQUE
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT,
+      role TEXT NOT NULL DEFAULT 'buyer'
     );
 
     CREATE TABLE IF NOT EXISTS auctions (
@@ -53,13 +88,17 @@ function createSchema(db: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_auctions_make ON auctions(make);
     CREATE INDEX IF NOT EXISTS idx_auctions_ends ON auctions(ends_at);
   `);
+
+  migrateSchema(db);
 }
 
 function seedDatabase(db: Database.Database) {
   const { auctions, bids, users } = buildSeedRows();
+  const passwordHash = hashPassword(DEMO_PASSWORD);
 
   const insertUser = db.prepare(
-    `INSERT INTO users (id, name, email) VALUES (@id, @name, @email)`,
+    `INSERT INTO users (id, name, email, password_hash, role)
+     VALUES (@id, @name, @email, @password_hash, @role)`,
   );
   const insertAuction = db.prepare(`
     INSERT INTO auctions (
@@ -76,10 +115,16 @@ function seedDatabase(db: Database.Database) {
   `);
 
   const tx = db.transaction(() => {
-    db.exec(`DELETE FROM bids; DELETE FROM auctions; DELETE FROM users;`);
+    db.exec(`DELETE FROM watches; DELETE FROM bids; DELETE FROM auctions; DELETE FROM users;`);
 
     for (const user of users) {
-      insertUser.run(user);
+      insertUser.run({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        password_hash: passwordHash,
+        role: "buyer",
+      });
     }
 
     for (const auction of auctions) {
@@ -133,6 +178,34 @@ function shouldReseed(db: Database.Database): boolean {
   return active.count === 0;
 }
 
+function ensureDemoPasswords(db: Database.Database) {
+  const missing = db
+    .prepare(
+      `SELECT COUNT(*) AS count FROM users WHERE email LIKE '%@demo.carbid' OR email = 'demo@carbid.local'`,
+    )
+    .get() as { count: number };
+
+  if (missing.count === 0) return;
+
+  const withoutHash = db
+    .prepare(
+      `SELECT COUNT(*) AS count FROM users
+       WHERE (email LIKE '%@demo.carbid' OR email = 'demo@carbid.local')
+         AND (password_hash IS NULL OR password_hash = '')`,
+    )
+    .get() as { count: number };
+
+  if (withoutHash.count === 0) return;
+
+  const passwordHash = hashPassword(DEMO_PASSWORD);
+  db.prepare(
+    `UPDATE users
+     SET password_hash = ?, role = COALESCE(NULLIF(role, ''), 'buyer')
+     WHERE (email LIKE '%@demo.carbid' OR email = 'demo@carbid.local')
+       AND (password_hash IS NULL OR password_hash = '')`,
+  ).run(passwordHash);
+}
+
 export function getDb(): Database.Database {
   if (global.__carbidDb) {
     return global.__carbidDb;
@@ -144,6 +217,8 @@ export function getDb(): Database.Database {
 
   if (shouldReseed(db)) {
     seedDatabase(db);
+  } else {
+    ensureDemoPasswords(db);
   }
 
   global.__carbidDb = db;

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getCurrentUser } from "@/lib/auth";
 import { placeBid } from "@/lib/bids";
 
 export type BidActionState =
@@ -12,16 +13,19 @@ export async function placeBidAction(
   _prev: BidActionState,
   formData: FormData,
 ): Promise<BidActionState> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { status: "error", error: "Sign in to place a bid." };
+  }
+
   const auctionId = String(formData.get("auctionId") ?? "");
   const amount = Number(formData.get("amount"));
-  const bidderName = String(formData.get("bidderName") ?? "");
-  const bidderEmail = String(formData.get("bidderEmail") ?? "");
 
   const result = await placeBid({
     auctionId,
     amount,
-    bidderName,
-    bidderEmail,
+    bidderName: user.name,
+    bidderEmail: user.email,
   });
 
   if (!result.ok) {
@@ -34,6 +38,7 @@ export async function placeBidAction(
 
   revalidatePath("/");
   revalidatePath(`/auctions/${auctionId}`);
+  revalidatePath("/watching");
 
   return {
     status: "success",
