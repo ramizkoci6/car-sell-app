@@ -4,9 +4,15 @@ import type { Bid } from "@/lib/types";
 export function BidHistory({ bids }: { bids: Bid[] }) {
   if (bids.length === 0) {
     return (
-      <p className="rounded-xl border border-line bg-background/40 px-4 py-6 text-sm text-muted">
-        No bids yet — be the first.
-      </p>
+      <div className="rounded-xl border border-dashed border-line bg-background/40 px-4 py-8 text-center">
+        <p className="font-[family-name:var(--font-display)] text-sm font-semibold tracking-tight">
+          No bids yet
+        </p>
+        <p className="mt-2 text-sm text-muted">
+          Be the first — place at least the starting bid plus the minimum
+          increment.
+        </p>
+      </div>
     );
   }
 

@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { AuctionUrgency } from "@/components/auction-urgency";
 import { BidForm } from "@/components/bid-form";
 import { BidHistory } from "@/components/bid-history";
-import { Countdown } from "@/components/countdown";
 import { Gallery } from "@/components/gallery";
 import { SiteHeader } from "@/components/site-header";
 import { WatchButton } from "@/components/watch-button";
@@ -30,7 +31,7 @@ export default function AuctionDetailPage({
     <div className="flex flex-1 flex-col">
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-6 pb-16">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-6 pb-16 pt-4">
         <Suspense
           fallback={
             <div className="rounded-2xl border border-line bg-surface p-8 text-muted">
@@ -69,6 +70,13 @@ async function AuctionDetail({
 
   return (
     <div className="space-y-8">
+      <Link
+        href="/#auctions"
+        className="inline-flex text-sm text-muted transition hover:text-accent-soft"
+      >
+        ← All auctions
+      </Link>
+
       <Gallery images={auction.images} alt={titleFor(auction)} />
 
       <div className="animate-rise space-y-6">
@@ -100,17 +108,7 @@ async function AuctionDetail({
               {formatBid(auction.currentBid)}
             </p>
           </div>
-          <div>
-            <p className="text-sm text-muted">Time left</p>
-            <p className="mt-1 font-[family-name:var(--font-display)] text-2xl font-bold">
-              <Countdown
-                endsAt={auction.endsAt}
-                className={
-                  auction.status === "ended" ? "text-muted" : "text-foreground"
-                }
-              />
-            </p>
-          </div>
+          <AuctionUrgency endsAt={auction.endsAt} status={auction.status} />
           <div>
             <p className="text-sm text-muted">Starting bid</p>
             <p className="mt-1 font-[family-name:var(--font-display)] text-2xl font-bold">

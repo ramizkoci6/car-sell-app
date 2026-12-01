@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Countdown } from "@/components/countdown";
+import { getUrgencyLevel, type UrgencyLevel } from "@/lib/format";
 import type { AuctionStatus } from "@/lib/types";
-
-const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 
 export function EndingBadge({
   endsAt,
@@ -13,35 +12,47 @@ export function EndingBadge({
   endsAt: string;
   status: AuctionStatus;
 }) {
-  const [endingSoon, setEndingSoon] = useState(false);
+  const [urgency, setUrgency] = useState<UrgencyLevel>(() =>
+    getUrgencyLevel(endsAt, status),
+  );
 
   useEffect(() => {
-    const update = () => {
-      setEndingSoon(
-        status === "active" && Date.parse(endsAt) - Date.now() < SIX_HOURS_MS,
-      );
-    };
+    const update = () => setUrgency(getUrgencyLevel(endsAt, status));
     update();
-    const id = window.setInterval(update, 30_000);
+    const id = window.setInterval(update, 1000);
     return () => window.clearInterval(id);
   }, [endsAt, status]);
 
-  if (status === "ended") {
+  if (urgency === "ended") {
     return (
-      <div className="inline-flex rounded-md bg-black/50 px-2.5 py-1 text-xs font-medium text-muted backdrop-blur-sm">
+      <div className="inline-flex rounded-md bg-black/55 px-2.5 py-1 text-xs font-medium text-muted backdrop-blur-sm">
         Ended
       </div>
     );
   }
 
+  if (urgency === "critical") {
+    return (
+      <div className="animate-urgency inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-[#1a1208]">
+        <span className="uppercase tracking-[0.08em]">Ending soon</span>
+        <span aria-hidden>·</span>
+        <Countdown endsAt={endsAt} />
+      </div>
+    );
+  }
+
+  if (urgency === "soon") {
+    return (
+      <div className="animate-pulse-soft inline-flex items-center gap-1.5 rounded-md bg-accent/90 px-2.5 py-1 text-xs font-semibold text-[#1a1208] backdrop-blur-sm">
+        <span className="uppercase tracking-[0.08em]">Soon</span>
+        <span aria-hidden>·</span>
+        <Countdown endsAt={endsAt} /> left
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={`inline-flex rounded-md px-2.5 py-1 text-xs font-medium backdrop-blur-sm ${
-        endingSoon
-          ? "animate-pulse-soft bg-accent/90 text-[#1a1208]"
-          : "bg-black/45 text-foreground"
-      }`}
-    >
+    <div className="inline-flex rounded-md bg-black/45 px-2.5 py-1 text-xs font-medium text-foreground backdrop-blur-sm">
       <Countdown endsAt={endsAt} /> left
     </div>
   );

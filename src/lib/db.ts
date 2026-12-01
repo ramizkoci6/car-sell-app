@@ -4,8 +4,24 @@ import Database from "better-sqlite3";
 import { hashPassword } from "@/lib/password";
 import { buildSeedRows, DEMO_PASSWORD } from "@/lib/seed-data";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_PATH = path.join(DATA_DIR, "carbid.sqlite");
+function resolveDbPath(): { dataDir: string; dbPath: string } {
+  const override = process.env.CARBID_DB_PATH?.trim();
+  if (override) {
+    // Absolute override (e.g. /tmp/carbid.sqlite for publish hosts).
+    if (path.isAbsolute(override)) {
+      return { dataDir: path.dirname(override), dbPath: override };
+    }
+    // Relative paths stay under cwd/data to keep Turbopack tracing scoped.
+    const dataDir = path.join(/*turbopackIgnore: true*/ process.cwd(), "data");
+    const dbPath = path.join(dataDir, path.basename(override));
+    return { dataDir, dbPath };
+  }
+
+  const dataDir = path.join(/*turbopackIgnore: true*/ process.cwd(), "data");
+  return { dataDir, dbPath: path.join(dataDir, "carbid.sqlite") };
+}
+
+const { dataDir: DATA_DIR, dbPath: DB_PATH } = resolveDbPath();
 
 declare global {
   var __carbidDb: Database.Database | undefined;

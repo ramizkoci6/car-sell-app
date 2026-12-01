@@ -17,7 +17,7 @@ const body = DM_Sans({
 export const metadata: Metadata = {
   title: "CarBid — Live car auctions",
   description:
-    "Browse live car auctions and place bids. CarBid MVP scaffold inspired by Bring a Trailer, Cars.com, Autotrader, and eBay Motors.",
+    "Browse live car auctions and place bids. CarBid MVP — ending-soon urgency, watchlist, and EUR bidding.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
