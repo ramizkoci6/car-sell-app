@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { signIn, signOut, signUp } from "@/lib/auth";
+import { limitClient } from "@/lib/rate-limit";
 
 export type AuthActionState =
   | { status: "idle" }
@@ -17,6 +18,14 @@ export async function signUpAction(
   _prev: AuthActionState,
   formData: FormData,
 ): Promise<AuthActionState> {
+  const limited = await limitClient("auth:signup", 8, 60_000);
+  if (!limited.ok) {
+    return {
+      status: "error",
+      error: `Too many sign-up attempts. Try again in ${limited.retryAfterSec}s.`,
+    };
+  }
+
   const result = await signUp({
     name: String(formData.get("name") ?? ""),
     email: String(formData.get("email") ?? ""),
@@ -35,6 +44,14 @@ export async function signInAction(
   _prev: AuthActionState,
   formData: FormData,
 ): Promise<AuthActionState> {
+  const limited = await limitClient("auth:signin", 10, 60_000);
+  if (!limited.ok) {
+    return {
+      status: "error",
+      error: `Too many sign-in attempts. Try again in ${limited.retryAfterSec}s.`,
+    };
+  }
+
   const result = await signIn({
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { placeBid } from "@/lib/bids";
+import { limitClient } from "@/lib/rate-limit";
 
 export type BidActionState =
   | { status: "idle" }
@@ -13,6 +14,14 @@ export async function placeBidAction(
   _prev: BidActionState,
   formData: FormData,
 ): Promise<BidActionState> {
+  const limited = await limitClient("bids:action", 30, 60_000);
+  if (!limited.ok) {
+    return {
+      status: "error",
+      error: `Too many bid attempts. Try again in ${limited.retryAfterSec}s.`,
+    };
+  }
+
   const user = await getCurrentUser();
   if (!user) {
     return { status: "error", error: "Sign in to place a bid." };

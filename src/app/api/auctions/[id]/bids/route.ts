@@ -2,12 +2,27 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { placeBid } from "@/lib/bids";
 import { formatBid } from "@/lib/format";
+import { limitClient } from "@/lib/rate-limit";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
 export async function POST(request: Request, context: RouteContext) {
+  const limited = await limitClient("bids:api", 30, 60_000);
+  if (!limited.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `Too many bid attempts. Try again in ${limited.retryAfterSec}s.`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limited.retryAfterSec) },
+      },
+    );
+  }
+
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json(

@@ -7,6 +7,7 @@ import {
   signUpAction,
   type AuthActionState,
 } from "@/app/actions/auth";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 const initialState: AuthActionState = { status: "idle" };
 
@@ -32,7 +33,6 @@ export function SignInForm({ next = "/" }: { next?: string }) {
           type="email"
           autoComplete="email"
           required
-          defaultValue="demo@carbid.local"
           className={fieldClass}
         />
       </label>
@@ -46,7 +46,6 @@ export function SignInForm({ next = "/" }: { next?: string }) {
           type="password"
           autoComplete="current-password"
           required
-          defaultValue="demo1234"
           className={fieldClass}
         />
       </label>
@@ -64,11 +63,6 @@ export function SignInForm({ next = "/" }: { next?: string }) {
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>
-
-      <p className="rounded-lg border border-line/80 bg-background/40 px-3 py-2 text-xs leading-relaxed text-muted">
-        Demo: <span className="text-foreground">demo@carbid.local</span> /{" "}
-        <span className="text-foreground">demo1234</span>
-      </p>
 
       <p className="text-center text-sm text-muted">
         New here?{" "}
@@ -129,9 +123,12 @@ export function SignUpForm({ next = "/" }: { next?: string }) {
           type="password"
           autoComplete="new-password"
           required
-          minLength={6}
+          minLength={MIN_PASSWORD_LENGTH}
           className={fieldClass}
         />
+        <span className="text-xs text-muted">
+          At least {MIN_PASSWORD_LENGTH} characters, with a letter and a number.
+        </span>
       </label>
 
       {state.status === "error" ? (

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { validatePassword } from "@/lib/password-policy";
 import {
   clearSessionCookie,
   readSessionUserId,
@@ -69,8 +70,9 @@ export async function signUp(input: {
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: "Enter a valid email address." };
   }
-  if (password.length < 6) {
-    return { ok: false, error: "Password must be at least 6 characters." };
+  const passwordError = validatePassword(password);
+  if (passwordError) {
+    return { ok: false, error: passwordError };
   }
 
   const db = await readyDb();

@@ -178,20 +178,13 @@ function seedDatabase(db: Database.Database) {
   tx();
 }
 
-function shouldReseed(db: Database.Database): boolean {
+function shouldSeedEmptyDb(db: Database.Database): boolean {
   const row = db.prepare(`SELECT COUNT(*) AS count FROM auctions`).get() as {
     count: number;
   };
-  if (row.count === 0) return true;
-
-  const active = db
-    .prepare(
-      `SELECT COUNT(*) AS count FROM auctions WHERE ends_at > datetime('now')`,
-    )
-    .get() as { count: number };
-
-  // Keep the demo loop usable: if everything has ended, refresh seed times.
-  return active.count === 0;
+  // Only seed a brand-new empty DB. Never wipe users/bids when auctions end —
+  // use `pnpm db:seed` (resetAndSeedDb) for an intentional demo refresh.
+  return row.count === 0;
 }
 
 function ensureDemoPasswords(db: Database.Database) {
@@ -231,7 +224,7 @@ export function getDb(): Database.Database {
   const db = new Database(DB_PATH);
   createSchema(db);
 
-  if (shouldReseed(db)) {
+  if (shouldSeedEmptyDb(db)) {
     seedDatabase(db);
   } else {
     ensureDemoPasswords(db);
