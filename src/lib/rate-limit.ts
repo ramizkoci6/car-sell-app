@@ -1,10 +1,13 @@
-import { headers } from "next/headers";
+import { randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
 
 type Bucket = { count: number; resetAt: number };
 
 declare global {
   var __carbidRateLimit: Map<string, Bucket> | undefined;
 }
+
+const RL_COOKIE = "carbid_rl";
 
 function store(): Map<string, Bucket> {
   if (!global.__carbidRateLimit) {
@@ -43,17 +46,34 @@ export function rateLimit(
   return { ok: true };
 }
 
-export async function clientIp(): Promise<string> {
-  const h = await headers();
-  const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || h.get("x-real-ip") || h.get("cf-connecting-ip") || "unknown";
+/**
+ * Trustworthy client identity for rate limits: a server-minted httpOnly cookie
+ * (not spoofable IP headers). Optionally combine with a signed-in user id.
+ * Note: counters are in-process — for multi-instance hosts, prefer edge rate limiting.
+ */
+export async function clientIdentity(userId?: string | null): Promise<string> {
+  const jar = await cookies();
+  let token = jar.get(RL_COOKIE)?.value;
+  if (!token || !/^[a-f0-9]{32}$/i.test(token)) {
+    token = randomBytes(16).toString("hex");
+    jar.set(RL_COOKIE, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+
+  return userId ? `${token}:u:${userId}` : token;
 }
 
 export async function limitClient(
   prefix: string,
   limit: number,
   windowMs: number,
+  userId?: string | null,
 ): Promise<RateLimitResult> {
-  const ip = await clientIp();
-  return rateLimit(`${prefix}:${ip}`, limit, windowMs);
+  const identity = await clientIdentity(userId);
+  return rateLimit(`${prefix}:${identity}`, limit, windowMs);
 }

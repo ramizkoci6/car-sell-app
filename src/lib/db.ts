@@ -1,8 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { hashPassword } from "@/lib/password";
-import { buildSeedRows, DEMO_PASSWORD } from "@/lib/seed-data";
+import { buildSeedRows } from "@/lib/seed-data";
 
 function resolveDbPath(): { dataDir: string; dbPath: string } {
   const override = process.env.CARBID_DB_PATH?.trim();
@@ -110,7 +109,6 @@ function createSchema(db: Database.Database) {
 
 function seedDatabase(db: Database.Database) {
   const { auctions, bids, users } = buildSeedRows();
-  const passwordHash = hashPassword(DEMO_PASSWORD);
 
   const insertUser = db.prepare(
     `INSERT INTO users (id, name, email, password_hash, role)
@@ -134,11 +132,12 @@ function seedDatabase(db: Database.Database) {
     db.exec(`DELETE FROM watches; DELETE FROM bids; DELETE FROM auctions; DELETE FROM users;`);
 
     for (const user of users) {
+      // Persona rows for bid history only — no shared/hardcoded login password.
       insertUser.run({
         id: user.id,
         name: user.name,
         email: user.email,
-        password_hash: passwordHash,
+        password_hash: null,
         role: "buyer",
       });
     }
@@ -187,32 +186,14 @@ function shouldSeedEmptyDb(db: Database.Database): boolean {
   return row.count === 0;
 }
 
-function ensureDemoPasswords(db: Database.Database) {
-  const missing = db
-    .prepare(
-      `SELECT COUNT(*) AS count FROM users WHERE email LIKE '%@demo.carbid' OR email = 'demo@carbid.local'`,
-    )
-    .get() as { count: number };
-
-  if (missing.count === 0) return;
-
-  const withoutHash = db
-    .prepare(
-      `SELECT COUNT(*) AS count FROM users
-       WHERE (email LIKE '%@demo.carbid' OR email = 'demo@carbid.local')
-         AND (password_hash IS NULL OR password_hash = '')`,
-    )
-    .get() as { count: number };
-
-  if (withoutHash.count === 0) return;
-
-  const passwordHash = hashPassword(DEMO_PASSWORD);
+function clearLegacyDemoPasswords(db: Database.Database) {
+  // Older deploys may still have the former shared demo password hashes.
+  // Drop login capability for seeded persona emails so that credential is unusable.
   db.prepare(
     `UPDATE users
-     SET password_hash = ?, role = COALESCE(NULLIF(role, ''), 'buyer')
-     WHERE (email LIKE '%@demo.carbid' OR email = 'demo@carbid.local')
-       AND (password_hash IS NULL OR password_hash = '')`,
-  ).run(passwordHash);
+     SET password_hash = NULL
+     WHERE email LIKE '%@demo.carbid' OR email = 'demo@carbid.local'`,
+  ).run();
 }
 
 export function getDb(): Database.Database {
@@ -227,7 +208,7 @@ export function getDb(): Database.Database {
   if (shouldSeedEmptyDb(db)) {
     seedDatabase(db);
   } else {
-    ensureDemoPasswords(db);
+    clearLegacyDemoPasswords(db);
   }
 
   global.__carbidDb = db;

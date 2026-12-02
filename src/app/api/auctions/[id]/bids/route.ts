@@ -9,7 +9,15 @@ type RouteContext = {
 };
 
 export async function POST(request: Request, context: RouteContext) {
-  const limited = await limitClient("bids:api", 30, 60_000);
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { ok: false, error: "Sign in to place a bid." },
+      { status: 401 },
+    );
+  }
+
+  const limited = await limitClient("bids:api", 30, 60_000, user.id);
   if (!limited.ok) {
     return NextResponse.json(
       {
@@ -20,14 +28,6 @@ export async function POST(request: Request, context: RouteContext) {
         status: 429,
         headers: { "Retry-After": String(limited.retryAfterSec) },
       },
-    );
-  }
-
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: "Sign in to place a bid." },
-      { status: 401 },
     );
   }
 
