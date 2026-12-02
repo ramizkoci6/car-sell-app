@@ -43,7 +43,7 @@ Open [http://localhost:3000](http://localhost:3000).
 The SQLite file is created and seeded automatically on first request if the auctions table is empty. Existing DBs are never wiped just because auctions ended — use `pnpm db:seed` for an intentional refresh. Existing DBs also migrate in place (`password_hash` / `role` on `users`, plus `watches`).
 
 ```bash
-pnpm db:seed   # force re-seed with fresh end times + demo passwords
+pnpm db:seed   # force re-seed with fresh end times (persona users have no login password)
 pnpm build     # production build
 pnpm start     # serve production build
 pnpm lint
@@ -62,29 +62,21 @@ pnpm lint
 
 1. Open home — hero + live board; several auctions should show **ending soon** (amber countdown / seconds under 1h).
 2. Open **Ferrari 308** or **Porsche 911** for a short countdown + rich bid history.
-3. Sign in (nav → **Sign in**) as `demo@carbid.local` / `demo1234`.
+3. **Sign up** (nav → **Sign up**) with your own email/password (min 10 chars, letter + number). Seed personas in bid history are not login accounts.
 4. Place a bid at the suggested minimum (or higher).
-5. Sign out, then sign in as `mira@demo.carbid` / `demo1234` and bid again to see **outbid** state.
+5. Sign out, create a second account, and bid again to see **outbid** state.
 6. Try a bid below the minimum — API and form both reject it.
 7. Filters: search `Porsche`, make `BMW`, year `1980`–`1995`, sort **Highest bid**.
 
 ### Auth + watchlist
 
-1. **Sign up** at `/signup` with any email/password (min 10 chars, letter + number), or use a seeded account.
+1. **Sign up** at `/signup` with a new email/password (min 10 chars, letter + number). Seeded persona emails cannot be claimed or signed into.
 2. On an auction detail page, click **Watch** — the button turns into **Watching**.
 3. Open **Watching** in the nav — starred auctions appear with current bid + time left.
 4. Click **Watching** again on the detail page to unstar; the Watching list updates.
 5. Sign out — bidding and watch toggles require sign-in again.
 
-All seeded accounts share password `demo1234`:
-
-| Email | Name |
-|---|---|
-| `demo@carbid.local` | Demo Bidder |
-| `alex@demo.carbid` | Alex Rivera |
-| `mira@demo.carbid` | Mira Chen |
-| `jonas@demo.carbid` | Jonas Keller |
-| `sofia@demo.carbid` | Sofia Rossi |
+Seeded bid-history personas (not sign-in accounts): Alex Rivera, Mira Chen, Jonas Keller, Sofia Rossi, Demo Bidder.
 
 ### Bid API example
 
@@ -106,8 +98,9 @@ This demo is meant to be publishable with Cursor **publish-app**. Before publish
 1. **Native module** — `better-sqlite3` must compile for the publish runtime (Node native addon). Prefer a Node host that can build/install native deps; pure edge/serverless without native FS may not work.
 2. **Writable SQLite path** — the app creates `data/carbid.sqlite` under the process cwd by default. If the published filesystem is read-only at the project root, set `CARBID_DB_PATH` to a writable location (for example `/tmp/carbid.sqlite`). Note: `/tmp` storage is ephemeral — seed reloads only when the DB file is gone or empty, not when auctions merely end.
 3. **Session secret** — set `CARBID_SESSION_SECRET` to a long random string (required for publish/production; the app throws if it is missing). Bind it via Cursor app secrets if available; do not commit a production secret.
-4. **No other secrets required** — Unsplash image URLs are public; demo accounts are intentionally public for walkthroughs.
+4. **No other secrets required** — Unsplash image URLs are public; create your own account to bid (no shared demo password ships in source).
 5. **Outbound images** — listing photos load from `images.unsplash.com` (already allowlisted in `next.config.ts`).
+6. **Rate limits** — auth and bidding use a server-minted httpOnly cookie identity (not client IP headers). Counters are in-process; for multi-instance production, add edge rate limiting in front of the app.
 
 Publish from the repo root after `pnpm build` succeeds locally.
 

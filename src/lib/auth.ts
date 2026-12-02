@@ -83,17 +83,8 @@ export async function signUp(input: {
   const passwordHash = hashPassword(password);
 
   if (existing) {
-    if (existing.password_hash) {
-      return { ok: false, error: "An account with that email already exists." };
-    }
-    // Legacy seed / bid-created row without a password — claim it.
-    db.prepare(
-      `UPDATE users SET name = ?, password_hash = ?, role = COALESCE(role, 'buyer') WHERE id = ?`,
-    ).run(name, passwordHash, existing.id);
-    await setSessionCookie(existing.id);
-    const user = await getCurrentUser();
-    if (!user) return { ok: false, error: "Could not create session." };
-    return { ok: true, user };
+    // Never allow claiming passwordless / seed / bid-attribution rows.
+    return { ok: false, error: "An account with that email already exists." };
   }
 
   const id = randomUUID();
