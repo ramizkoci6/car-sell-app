@@ -17,8 +17,8 @@ export default function SignInPage({ searchParams }: SignInPageProps) {
             Sign in
           </h1>
           <p className="text-muted">
-            Use a seeded demo account or your own email to bid and watch
-            auctions.
+            Sign in with the email and password you created to bid and watch
+            auctions. Seeded bid-history names are not login accounts.
           </p>
         </section>
 
@@ -45,7 +45,13 @@ async function SignInWithNext({
   const raw = params.next;
   const next = Array.isArray(raw) ? raw[0] : raw;
   const safeNext =
-    next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+    next &&
+    next.startsWith("/") &&
+    !next.startsWith("//") &&
+    !next.includes("\\") &&
+    !next.includes("://")
+      ? next
+      : "/";
 
   return <SignInForm next={safeNext} />;
 }
