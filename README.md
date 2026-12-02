@@ -96,7 +96,7 @@ Unauthenticated requests return `401`.
 This demo is meant to be publishable with Cursor **publish-app**. Before publishing:
 
 1. **Native module** — `better-sqlite3` must compile for the publish runtime (Node native addon). Prefer a Node host that can build/install native deps; pure edge/serverless without native FS may not work.
-2. **Writable SQLite path** — the app creates `data/carbid.sqlite` under the process cwd by default. If the published filesystem is read-only at the project root, set `CARBID_DB_PATH` to a writable location (for example `/tmp/carbid.sqlite`). Note: `/tmp` storage is ephemeral — seed reloads only when the DB file is gone or empty, not when auctions merely end.
+2. **Writable SQLite path** — the app prefers `data/carbid.sqlite` under the process cwd, then automatically falls back to `/tmp/carbid.sqlite` (and `os.tmpdir()`) when the project tree is not writable. Override with `CARBID_DB_PATH` if needed. Note: `/tmp` storage is ephemeral — seed reloads only when the DB file is gone or empty, not when auctions merely end.
 3. **Session secret** — set `CARBID_SESSION_SECRET` to a long random string (required for publish/production; the app throws if it is missing). Bind it via Cursor app secrets if available; do not commit a production secret.
 4. **No other secrets required** — Unsplash image URLs are public; create your own account to bid (no shared demo password ships in source).
 5. **Outbound images** — listing photos load from `images.unsplash.com` (already allowlisted in `next.config.ts`).
