@@ -169,7 +169,12 @@ async function AuctionDetail({
           <aside className="lg:sticky lg:top-6 lg:self-start">
             <BidForm
               auction={auction}
-              highBidderEmail={highBid?.bidderEmail}
+              viewerIsHighBidder={
+                Boolean(user) &&
+                Boolean(highBid) &&
+                highBid!.bidderEmail.toLowerCase() === user!.email.toLowerCase()
+              }
+              hasBids={Boolean(highBid)}
               user={user}
             />
           </aside>

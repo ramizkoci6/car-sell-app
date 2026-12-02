@@ -10,11 +10,14 @@ const initialState: BidActionState = { status: "idle" };
 
 export function BidForm({
   auction,
-  highBidderEmail,
+  viewerIsHighBidder,
+  hasBids,
   user,
 }: {
   auction: Auction;
-  highBidderEmail?: string;
+  /** Computed on the server — never pass bidder emails to the client. */
+  viewerIsHighBidder: boolean;
+  hasBids: boolean;
   user: AuthUser | null;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -31,14 +34,11 @@ export function BidForm({
   }
 
   const ended = auction.status === "ended";
-  const youAreHigh =
-    Boolean(user) &&
-    Boolean(highBidderEmail) &&
-    highBidderEmail!.toLowerCase() === user!.email.toLowerCase();
+  const youAreHigh = Boolean(user) && viewerIsHighBidder;
   const showOutbidBanner =
     !ended &&
     Boolean(user) &&
-    Boolean(highBidderEmail) &&
+    hasBids &&
     !youAreHigh &&
     state.status !== "success";
 
@@ -60,7 +60,7 @@ export function BidForm({
             Bidding closed
           </p>
           <p className="text-sm text-muted">
-            {highBidderEmail
+            {hasBids
               ? "This auction has ended. The high bidder wins."
               : "This auction ended with no bids."}
           </p>

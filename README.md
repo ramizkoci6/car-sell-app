@@ -40,7 +40,7 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The SQLite file is created and seeded automatically on first request if missing (or if every auction has already ended). Existing DBs migrate in place (`password_hash` / `role` on `users`, plus `watches`).
+The SQLite file is created and seeded automatically on first request if the auctions table is empty. Existing DBs are never wiped just because auctions ended — use `pnpm db:seed` for an intentional refresh. Existing DBs also migrate in place (`password_hash` / `role` on `users`, plus `watches`).
 
 ```bash
 pnpm db:seed   # force re-seed with fresh end times + demo passwords
@@ -70,7 +70,7 @@ pnpm lint
 
 ### Auth + watchlist
 
-1. **Sign up** at `/signup` with any email/password (min 6 chars), or use a seeded account.
+1. **Sign up** at `/signup` with any email/password (min 10 chars, letter + number), or use a seeded account.
 2. On an auction detail page, click **Watch** — the button turns into **Watching**.
 3. Open **Watching** in the nav — starred auctions appear with current bid + time left.
 4. Click **Watching** again on the detail page to unstar; the Watching list updates.
@@ -104,7 +104,7 @@ Unauthenticated requests return `401`.
 This demo is meant to be publishable with Cursor **publish-app**. Before publishing:
 
 1. **Native module** — `better-sqlite3` must compile for the publish runtime (Node native addon). Prefer a Node host that can build/install native deps; pure edge/serverless without native FS may not work.
-2. **Writable SQLite path** — the app creates `data/carbid.sqlite` under the process cwd by default. If the published filesystem is read-only at the project root, set `CARBID_DB_PATH` to a writable location (for example `/tmp/carbid.sqlite`). Note: `/tmp` storage is ephemeral — seed reloads when the file is gone or all auctions have ended.
+2. **Writable SQLite path** — the app creates `data/carbid.sqlite` under the process cwd by default. If the published filesystem is read-only at the project root, set `CARBID_DB_PATH` to a writable location (for example `/tmp/carbid.sqlite`). Note: `/tmp` storage is ephemeral — seed reloads only when the DB file is gone or empty, not when auctions merely end.
 3. **Session secret** — set `CARBID_SESSION_SECRET` to a long random string (required for publish/production; the app throws if it is missing). Bind it via Cursor app secrets if available; do not commit a production secret.
 4. **No other secrets required** — Unsplash image URLs are public; demo accounts are intentionally public for walkthroughs.
 5. **Outbound images** — listing photos load from `images.unsplash.com` (already allowlisted in `next.config.ts`).
