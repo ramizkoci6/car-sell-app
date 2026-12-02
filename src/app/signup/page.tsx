@@ -44,7 +44,13 @@ async function SignUpWithNext({
   const raw = params.next;
   const next = Array.isArray(raw) ? raw[0] : raw;
   const safeNext =
-    next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+    next &&
+    next.startsWith("/") &&
+    !next.startsWith("//") &&
+    !next.includes("\\") &&
+    !next.includes("://")
+      ? next
+      : "/";
 
   return <SignUpForm next={safeNext} />;
 }

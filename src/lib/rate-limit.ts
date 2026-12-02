@@ -47,25 +47,37 @@ export function rateLimit(
 }
 
 /**
- * Trustworthy client identity for rate limits: a server-minted httpOnly cookie
- * (not spoofable IP headers). Optionally combine with a signed-in user id.
- * Note: counters are in-process — for multi-instance hosts, prefer edge rate limiting.
+ * Trustworthy client identity for rate limits: prefer a server-minted httpOnly
+ * cookie (not spoofable IP headers). Cookie write failures must never break auth.
+ * Counters are in-process — for multi-instance hosts, prefer edge rate limiting.
  */
 export async function clientIdentity(userId?: string | null): Promise<string> {
-  const jar = await cookies();
-  let token = jar.get(RL_COOKIE)?.value;
-  if (!token || !/^[a-f0-9]{32}$/i.test(token)) {
+  let token: string | undefined;
+
+  try {
+    const jar = await cookies();
+    const existing = jar.get(RL_COOKIE)?.value;
+    if (existing && /^[a-f0-9]{32}$/i.test(existing)) {
+      token = existing;
+    } else {
+      token = randomBytes(16).toString("hex");
+      try {
+        jar.set(RL_COOKIE, token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 30,
+        });
+      } catch {
+        // Setting cookies can fail in some runtimes; keep a request-local id.
+      }
+    }
+  } catch {
     token = randomBytes(16).toString("hex");
-    jar.set(RL_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30,
-    });
   }
 
-  return userId ? `${token}:u:${userId}` : token;
+  return userId ? `${token}:u:${userId}` : token!;
 }
 
 export async function limitClient(

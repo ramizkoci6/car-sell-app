@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { validatePassword } from "@/lib/password-policy";
@@ -31,8 +30,9 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-async function readyDb() {
-  await connection();
+function readyDb() {
+  // Do not call next/server `connection()` here — auth runs from Server Actions
+  // as well as RSC, and `connection()` is only needed for prerender boundaries.
   return getDb();
 }
 
@@ -40,7 +40,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   const userId = await readSessionUserId();
   if (!userId) return null;
 
-  const db = await readyDb();
+  const db = readyDb();
   const row = db
     .prepare(
       `SELECT id, name, email, password_hash, role FROM users WHERE id = ?`,
@@ -75,24 +75,33 @@ export async function signUp(input: {
     return { ok: false, error: passwordError };
   }
 
-  const db = await readyDb();
+  const db = readyDb();
   const existing = db
     .prepare(`SELECT id, password_hash FROM users WHERE email = ?`)
     .get(email) as { id: string; password_hash: string | null } | undefined;
 
-  const passwordHash = hashPassword(password);
-
   if (existing) {
-    // Never allow claiming passwordless / seed / bid-attribution rows.
-    return { ok: false, error: "An account with that email already exists." };
+    // Same message whether the row is passwordless/seed or already registered.
+    return {
+      ok: false,
+      error: "Could not create that account. Try a different email or sign in.",
+    };
   }
 
+  const passwordHash = hashPassword(password);
   const id = randomUUID();
   db.prepare(
     `INSERT INTO users (id, name, email, password_hash, role) VALUES (?, ?, ?, ?, 'buyer')`,
   ).run(id, name, email, passwordHash);
 
-  await setSessionCookie(id);
+  try {
+    await setSessionCookie(id);
+  } catch {
+    return {
+      ok: false,
+      error: "Account created but session could not be started. Try signing in.",
+    };
+  }
   return {
     ok: true,
     user: { id, name, email, role: "buyer" },
@@ -110,7 +119,7 @@ export async function signIn(input: {
     return { ok: false, error: "Email and password are required." };
   }
 
-  const db = await readyDb();
+  const db = readyDb();
   const row = db
     .prepare(
       `SELECT id, name, email, password_hash, role FROM users WHERE email = ?`,
@@ -125,7 +134,14 @@ export async function signIn(input: {
     return { ok: false, error: "Invalid email or password." };
   }
 
-  await setSessionCookie(row.id);
+  try {
+    await setSessionCookie(row.id);
+  } catch {
+    return {
+      ok: false,
+      error: "Could not start a session. Try again in a moment.",
+    };
+  }
   return { ok: true, user: mapUser(row) };
 }
 
