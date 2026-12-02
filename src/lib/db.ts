@@ -1,29 +1,49 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { buildSeedRows } from "@/lib/seed-data";
 
-function resolveDbPath(): { dataDir: string; dbPath: string } {
-  const override = process.env.CARBID_DB_PATH?.trim();
-  if (override) {
-    // Absolute override (e.g. /tmp/carbid.sqlite for publish hosts).
-    if (path.isAbsolute(override)) {
-      return { dataDir: path.dirname(override), dbPath: override };
-    }
-    // Relative paths stay under cwd/data to keep Turbopack tracing scoped.
-    const dataDir = path.join(/*turbopackIgnore: true*/ process.cwd(), "data");
-    const dbPath = path.join(dataDir, path.basename(override));
-    return { dataDir, dbPath };
-  }
-
-  const dataDir = path.join(/*turbopackIgnore: true*/ process.cwd(), "data");
-  return { dataDir, dbPath: path.join(dataDir, "carbid.sqlite") };
-}
-
-const { dataDir: DATA_DIR, dbPath: DB_PATH } = resolveDbPath();
-
 declare global {
   var __carbidDb: Database.Database | undefined;
+  var __carbidDbPath: string | undefined;
+}
+
+type DbLocation = { dataDir: string; dbPath: string };
+
+function cwdDataDir(): string {
+  return path.join(/*turbopackIgnore: true*/ process.cwd(), "data");
+}
+
+function candidateLocations(): DbLocation[] {
+  const out: DbLocation[] = [];
+  const seen = new Set<string>();
+
+  const push = (loc: DbLocation) => {
+    if (seen.has(loc.dbPath)) return;
+    seen.add(loc.dbPath);
+    out.push(loc);
+  };
+
+  const override = process.env.CARBID_DB_PATH?.trim();
+  if (override) {
+    if (path.isAbsolute(override)) {
+      push({ dataDir: path.dirname(override), dbPath: override });
+    } else {
+      const dataDir = cwdDataDir();
+      push({ dataDir, dbPath: path.join(dataDir, path.basename(override)) });
+    }
+  }
+
+  const dataDir = cwdDataDir();
+  push({ dataDir, dbPath: path.join(dataDir, "carbid.sqlite") });
+
+  // Publish hosts often have a read-only project tree; /tmp is writable.
+  push({ dataDir: "/tmp", dbPath: "/tmp/carbid.sqlite" });
+  const tmp = os.tmpdir();
+  push({ dataDir: tmp, dbPath: path.join(tmp, "carbid.sqlite") });
+
+  return out;
 }
 
 function tableColumns(db: Database.Database, table: string): Set<string> {
@@ -59,10 +79,15 @@ function migrateSchema(db: Database.Database) {
 }
 
 function createSchema(db: Database.Database) {
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
+  try {
+    db.exec(`PRAGMA journal_mode = WAL;`);
+  } catch {
+    // Some hosts disallow WAL; DELETE mode is fine for the demo.
+    db.exec(`PRAGMA journal_mode = DELETE;`);
+  }
+  db.exec(`PRAGMA foreign_keys = ON;`);
 
+  db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -196,13 +221,11 @@ function clearLegacyDemoPasswords(db: Database.Database) {
   ).run();
 }
 
-export function getDb(): Database.Database {
-  if (global.__carbidDb) {
-    return global.__carbidDb;
-  }
+function openDatabase(loc: DbLocation): Database.Database {
+  fs.mkdirSync(loc.dataDir, { recursive: true });
+  fs.accessSync(loc.dataDir, fs.constants.W_OK);
 
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const db = new Database(DB_PATH);
+  const db = new Database(loc.dbPath);
   createSchema(db);
 
   if (shouldSeedEmptyDb(db)) {
@@ -211,8 +234,30 @@ export function getDb(): Database.Database {
     clearLegacyDemoPasswords(db);
   }
 
-  global.__carbidDb = db;
   return db;
+}
+
+export function getDb(): Database.Database {
+  if (global.__carbidDb) {
+    return global.__carbidDb;
+  }
+
+  const errors: string[] = [];
+  for (const loc of candidateLocations()) {
+    try {
+      const db = openDatabase(loc);
+      global.__carbidDb = db;
+      global.__carbidDbPath = loc.dbPath;
+      return db;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      errors.push(`${loc.dbPath}: ${message}`);
+    }
+  }
+
+  throw new Error(
+    `Could not open CarBid SQLite database. Tried: ${errors.join(" | ")}`,
+  );
 }
 
 export function resetAndSeedDb(): void {
@@ -221,5 +266,8 @@ export function resetAndSeedDb(): void {
 }
 
 export function getDbPath(): string {
-  return DB_PATH;
+  if (!global.__carbidDbPath) {
+    getDb();
+  }
+  return global.__carbidDbPath ?? path.join(cwdDataDir(), "carbid.sqlite");
 }
